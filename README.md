@@ -7,8 +7,8 @@ LLM Sampling Lab is a Python project for investigating how **Temperature**, **To
 ## Continuous Integration & Release Readiness
 
 GitHub Actions now defines **Python Quality** (Linux/Windows tests and scoped
-lint/type checks), **Docker Smoke** (real HTTP readiness), **Dependency Review**
-(PR dependency security checks), and a **manual Release Candidate Build**
+lint/type checks), **Docker Smoke** (real HTTP readiness), **Python Dependency Audit**
+(locked runtime package scanning on PRs, main and weekly), and a **manual Release Candidate Build**
 (version-tag verification, tests and package artifacts — no publishing).
 See [Quality Gates and Release Readiness](docs/quality-gates.md) for local
 commands, setup notes, and current coverage limitations.
