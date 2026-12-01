@@ -1,19 +1,39 @@
-name: Dependency Review
+name: Python Dependency Audit
 
+# Audit the exact locked runtime dependency versions without relying on
+# GitHub's Dependency Review diff API (which can return 403 in this repository).
 on:
   pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: "17 6 * * 1"
 
 permissions:
   contents: read
 
+concurrency:
+  group: dependency-audit-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  dependency-review:
-    name: Reject newly introduced high-severity vulnerable dependencies
+  python-dependency-audit:
+    name: Audit locked runtime dependencies
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
+
     steps:
       - uses: actions/checkout@v7
-      - name: Check changed dependencies
-        uses: actions/dependency-review-action@v5
-        with:
-          fail-on-severity: high
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+
+      - name: Export runtime versions from uv.lock
+        run: |
+          uv export --locked --no-dev --no-emit-project \
+            --format requirements-txt \
+            --output-file audit-requirements.txt
+
+      - name: Fail on known vulnerable locked packages
+        run: uvx pip-audit@2.10.1 --disable-pip --no-deps -r audit-requirements.txt

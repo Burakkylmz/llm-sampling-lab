@@ -42,16 +42,33 @@ docker compose config --quiet
 docker compose ps
 ```
 
-## 3. Dependency Review
+## 3. Python Dependency Audit
 
-`.github/workflows/dependency-review.yml` checks **new dependencies introduced
-in a pull request** for high-severity or critical known vulnerabilities.
-GitHub Dependency Graph/Dependency Review must be available and enabled.
-This is not a substitute for periodic full-environment vulnerability scanning,
-secret scanning, pinning workflow actions to immutable SHAs, or code review.
+`.github/workflows/dependency-review.yml` runs **pip-audit** against the
+actual pinned **runtime** versions exported from `uv.lock`. It checks pull
+requests, pushes to `main`, weekly scheduled runs and manual dispatches.
+The workflow fails on any known vulnerability reported by the audit tool;
+it does **not** bypass a failed scan.
 
-Workflow permissions are scoped to read-only repository contents. Pull request
-workflows do not need provider API secrets.
+The original GitHub dependency-review action could not read the repository's
+dependency diff API (HTTP 403). This standalone audit does not depend on that
+GitHub API or GitHub Dependency Graph settings. It differs from GitHub's
+dependency-diff review: it scans the entire locked Python **runtime** dependency
+set rather than exclusively newly introduced packages. It does not audit
+the development dependency group, JavaScript packages, base-container image
+vulnerabilities, or repository source-code security issues.
+
+To reproduce the security gate locally:
+
+```powershell
+uv export --locked --no-dev --no-emit-project --format requirements-txt --output-file audit-requirements.txt
+uvx pip-audit@2.10.1 --disable-pip --no-deps -r audit-requirements.txt
+```
+
+Workflow permissions are read-only. No cloud-provider tokens are required.
+New vulnerability advisories can cause a previously green lockfile to fail on
+the scheduled run. Investigate and update affected dependency versions;
+never silence findings with a blanket `continue-on-error`.
 
 ## 4. Manual Release Candidate
 
@@ -78,7 +95,7 @@ select checks that do not exist.
 
 ## Known limitations
 
-- CI is new and must be validated on GitHub-hosted runners.
+- CI is new and must be validated on GitHub-hosted runners.\n- Python dependency audit checks locked runtime packages only; it does not\n  replace container-image scanning or secret scanning.
 - Ruff and mypy checks are deliberately scoped; the whole codebase is not yet
   statically verified.
 - Docker smoke verifies the UI startup and CLI wiring, not model quality.
